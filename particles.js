@@ -1,5 +1,5 @@
 // A Light in Chorus Inspired Particle System
-// Neon Pointillism Aesthetic
+// Particle Flower - Neon Pointillism Aesthetic
 
 const canvas = document.getElementById('particleCanvas');
 const ctx = canvas.getContext('2d');
@@ -8,70 +8,68 @@ const ctx = canvas.getContext('2d');
 function resizeCanvas() {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
+    // Recalculate flower center on resize
+    flowerCenter.x = canvas.width / 2;
+    flowerCenter.y = canvas.height / 2;
 }
 resizeCanvas();
 window.addEventListener('resize', resizeCanvas);
 
+// Flower center position
+const flowerCenter = {
+    x: canvas.width / 2,
+    y: canvas.height / 2
+};
+
 // Neon color palette inspired by A Light in Chorus
-const colors = [
-    { r: 255, g: 255, b: 255 }, // White
-    { r: 100, g: 200, b: 255 }, // Cyan/Blue
-    { r: 100, g: 255, b: 200 }, // Green
-    { r: 255, g: 100, b: 200 }, // Pink
-    { r: 200, g: 100, b: 255 }, // Purple
-    { r: 255, g: 200, b: 100 }, // Orange/Gold
-];
+const colors = {
+    white: { r: 255, g: 255, b: 255 },
+    cyan: { r: 100, g: 200, b: 255 },
+    green: { r: 100, g: 255, b: 200 },
+    pink: { r: 255, g: 100, b: 200 },
+    purple: { r: 200, g: 100, b: 255 },
+    gold: { r: 255, g: 200, b: 100 },
+};
 
-// Particle class
-class Particle {
-    constructor() {
-        this.reset();
-        this.y = Math.random() * canvas.height;
-        this.opacity = Math.random();
-    }
-
-    reset() {
-        this.x = Math.random() * canvas.width;
-        this.y = -10;
-        this.size = Math.random() * 2.5 + 0.5;
-        this.speedY = Math.random() * 0.5 + 0.1;
-        this.speedX = (Math.random() - 0.5) * 0.3;
-
-        // Assign a neon color
-        this.color = colors[Math.floor(Math.random() * colors.length)];
+// Particle class for flower
+class FlowerParticle {
+    constructor(targetX, targetY, color, type, size = null) {
+        this.targetX = targetX;
+        this.targetY = targetY;
+        this.x = targetX + (Math.random() - 0.5) * 20;
+        this.y = targetY + (Math.random() - 0.5) * 20;
+        this.color = color;
+        this.type = type; // 'petal', 'center', 'stem', 'leaf'
+        this.size = size || (Math.random() * 1.5 + 1);
 
         // Pulsing effect
         this.pulseSpeed = Math.random() * 0.02 + 0.01;
         this.pulsePhase = Math.random() * Math.PI * 2;
-
-        // Opacity
-        this.baseOpacity = Math.random() * 0.6 + 0.4;
+        this.baseOpacity = Math.random() * 0.4 + 0.6;
         this.opacity = this.baseOpacity;
 
-        // Wave effect
-        this.waveAmplitude = Math.random() * 20 + 10;
-        this.waveFrequency = Math.random() * 0.02 + 0.01;
-        this.waveOffset = Math.random() * 1000;
+        // Orbit effect
+        this.orbitRadius = Math.random() * 3 + 1;
+        this.orbitSpeed = (Math.random() - 0.5) * 0.02;
+        this.orbitAngle = Math.random() * Math.PI * 2;
     }
 
     update() {
-        // Floating movement
-        this.y += this.speedY;
-        this.x += this.speedX;
+        // Gentle orbit around target position
+        this.orbitAngle += this.orbitSpeed;
+        const offsetX = Math.cos(this.orbitAngle) * this.orbitRadius;
+        const offsetY = Math.sin(this.orbitAngle) * this.orbitRadius;
 
-        // Wave motion (like underwater or SONAR)
-        this.x += Math.sin(this.y * this.waveFrequency + this.waveOffset) * 0.3;
+        this.x = this.targetX + offsetX;
+        this.y = this.targetY + offsetY;
 
         // Pulsing opacity
         this.pulsePhase += this.pulseSpeed;
         this.opacity = this.baseOpacity + Math.sin(this.pulsePhase) * 0.3;
 
-        // Reset if particle goes off screen
-        if (this.y > canvas.height + 10) {
-            this.reset();
-        }
-        if (this.x < -10 || this.x > canvas.width + 10) {
-            this.x = Math.random() * canvas.width;
+        // Stem particles sway gently
+        if (this.type === 'stem') {
+            this.x += Math.sin(Date.now() * 0.001 + this.targetY * 0.01) * 0.5;
         }
     }
 
@@ -79,9 +77,10 @@ class Particle {
         ctx.save();
 
         // Create glow effect
+        const glowSize = this.type === 'center' ? this.size * 4 : this.size * 3;
         const gradient = ctx.createRadialGradient(
             this.x, this.y, 0,
-            this.x, this.y, this.size * 3
+            this.x, this.y, glowSize
         );
 
         gradient.addColorStop(0, `rgba(${this.color.r}, ${this.color.g}, ${this.color.b}, ${this.opacity})`);
@@ -90,7 +89,7 @@ class Particle {
 
         ctx.fillStyle = gradient;
         ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size * 3, 0, Math.PI * 2);
+        ctx.arc(this.x, this.y, glowSize, 0, Math.PI * 2);
         ctx.fill();
 
         // Core particle
@@ -103,18 +102,104 @@ class Particle {
     }
 }
 
-// Create particles
-const particleCount = 300;
+// Create flower structure
 const particles = [];
-for (let i = 0; i < particleCount; i++) {
-    particles.push(new Particle());
+
+function createFlower() {
+    particles.length = 0; // Clear existing particles
+
+    const centerX = flowerCenter.x;
+    const centerY = flowerCenter.y;
+
+    // Flower parameters
+    const petalCount = 8;
+    const petalLength = 120;
+    const petalWidth = 60;
+    const particlesPerPetal = 50;
+
+    // Create petals
+    for (let p = 0; p < petalCount; p++) {
+        const angle = (p / petalCount) * Math.PI * 2;
+        const petalColor = p % 2 === 0 ? colors.pink : colors.purple;
+
+        for (let i = 0; i < particlesPerPetal; i++) {
+            // Create elongated petal shape
+            const t = i / particlesPerPetal;
+            const distance = t * petalLength;
+            const width = Math.sin(t * Math.PI) * petalWidth;
+
+            const offsetAngle = (Math.random() - 0.5) * 0.5;
+            const offsetDistance = (Math.random() - 0.5) * width;
+
+            const x = centerX + Math.cos(angle + offsetAngle) * (distance + offsetDistance);
+            const y = centerY + Math.sin(angle + offsetAngle) * (distance + offsetDistance);
+
+            const size = (1 - t) * 2 + 0.5;
+            particles.push(new FlowerParticle(x, y, petalColor, 'petal', size));
+        }
+    }
+
+    // Create flower center
+    const centerParticles = 80;
+    const centerRadius = 30;
+    for (let i = 0; i < centerParticles; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const distance = Math.random() * centerRadius;
+        const x = centerX + Math.cos(angle) * distance;
+        const y = centerY + Math.sin(angle) * distance;
+
+        const centerColor = i % 3 === 0 ? colors.gold : colors.white;
+        particles.push(new FlowerParticle(x, y, centerColor, 'center', Math.random() * 2 + 1));
+    }
+
+    // Create stem
+    const stemHeight = 200;
+    const stemParticles = 100;
+    for (let i = 0; i < stemParticles; i++) {
+        const t = i / stemParticles;
+        const x = centerX + (Math.random() - 0.5) * 8;
+        const y = centerY + t * stemHeight;
+
+        particles.push(new FlowerParticle(x, y, colors.green, 'stem', Math.random() * 1.5 + 0.5));
+    }
+
+    // Create leaves
+    const leafPositions = [0.3, 0.6];
+    leafPositions.forEach(leafPos => {
+        const leafY = centerY + stemHeight * leafPos;
+        const leafLength = 40;
+        const leafParticles = 30;
+
+        // Left leaf
+        for (let i = 0; i < leafParticles; i++) {
+            const t = i / leafParticles;
+            const curve = Math.sin(t * Math.PI) * 15;
+            const x = centerX - t * leafLength + (Math.random() - 0.5) * 5;
+            const y = leafY + curve + (Math.random() - 0.5) * 5;
+
+            particles.push(new FlowerParticle(x, y, colors.cyan, 'leaf', Math.random() * 1.2 + 0.5));
+        }
+
+        // Right leaf
+        for (let i = 0; i < leafParticles; i++) {
+            const t = i / leafParticles;
+            const curve = Math.sin(t * Math.PI) * 15;
+            const x = centerX + t * leafLength + (Math.random() - 0.5) * 5;
+            const y = leafY - curve + (Math.random() - 0.5) * 5;
+
+            particles.push(new FlowerParticle(x, y, colors.cyan, 'leaf', Math.random() * 1.2 + 0.5));
+        }
+    });
 }
+
+// Create initial flower
+createFlower();
 
 // Mouse interaction
 let mouse = {
     x: null,
     y: null,
-    radius: 150
+    radius: 100
 };
 
 canvas.addEventListener('mousemove', (e) => {
@@ -127,17 +212,23 @@ canvas.addEventListener('mouseleave', () => {
     mouse.y = null;
 });
 
-// Connect nearby particles with lines (constellation effect)
+// Connect nearby particles within same petal/structure
 function connectParticles() {
     for (let i = 0; i < particles.length; i++) {
-        for (let j = i + 1; j < particles.length; j++) {
+        // Only connect particles of same type occasionally
+        if (Math.random() > 0.1) continue;
+
+        for (let j = i + 1; j < Math.min(i + 10, particles.length); j++) {
+            if (particles[i].type !== particles[j].type) continue;
+
             const dx = particles[i].x - particles[j].x;
             const dy = particles[i].y - particles[j].y;
             const distance = Math.sqrt(dx * dx + dy * dy);
 
-            if (distance < 100) {
-                const opacity = (1 - distance / 100) * 0.15;
-                ctx.strokeStyle = `rgba(100, 200, 255, ${opacity})`;
+            if (distance < 25) {
+                const opacity = (1 - distance / 25) * 0.2;
+                const color = particles[i].color;
+                ctx.strokeStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${opacity})`;
                 ctx.lineWidth = 0.5;
                 ctx.beginPath();
                 ctx.moveTo(particles[i].x, particles[i].y);
@@ -148,7 +239,7 @@ function connectParticles() {
     }
 }
 
-// Mouse interaction effect
+// Mouse interaction - particles react to mouse
 function handleMouseInteraction() {
     if (mouse.x && mouse.y) {
         particles.forEach(particle => {
@@ -160,12 +251,16 @@ function handleMouseInteraction() {
                 const force = (mouse.radius - distance) / mouse.radius;
                 const angle = Math.atan2(dy, dx);
 
-                // Repel particles from mouse
-                particle.x -= Math.cos(angle) * force * 2;
-                particle.y -= Math.sin(angle) * force * 2;
+                // Push particles away from mouse (but they snap back)
+                const pushX = Math.cos(angle) * force * 15;
+                const pushY = Math.sin(angle) * force * 15;
+
+                particle.x -= pushX;
+                particle.y -= pushY;
 
                 // Increase glow near mouse
-                particle.opacity = Math.min(1, particle.baseOpacity + force * 0.5);
+                particle.opacity = Math.min(1, particle.baseOpacity + force * 0.4);
+                particle.size *= 1 + force * 0.3;
             }
         });
     }
@@ -173,8 +268,8 @@ function handleMouseInteraction() {
 
 // Animation loop
 function animate() {
-    // Fade effect instead of clearing (creates trailing effect)
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+    // Clear canvas
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // Update and draw particles
@@ -183,7 +278,7 @@ function animate() {
         particle.draw();
     });
 
-    // Connect particles for constellation effect
+    // Connect nearby particles for detailed structure
     connectParticles();
 
     // Handle mouse interaction
@@ -195,21 +290,38 @@ function animate() {
 // Start animation
 animate();
 
-// Add some sparkle particles on click
+// Click to create sparkle effect around flower
 canvas.addEventListener('click', (e) => {
-    for (let i = 0; i < 20; i++) {
-        const particle = new Particle();
-        particle.x = e.x + (Math.random() - 0.5) * 50;
-        particle.y = e.y + (Math.random() - 0.5) * 50;
-        particle.speedY = (Math.random() - 0.5) * 2;
-        particle.speedX = (Math.random() - 0.5) * 2;
-        particle.size = Math.random() * 3 + 1;
-        particles.push(particle);
+    const tempParticles = [];
 
-        // Remove after some time
-        setTimeout(() => {
-            const index = particles.indexOf(particle);
-            if (index > -1) particles.splice(index, 1);
-        }, 2000);
+    for (let i = 0; i < 30; i++) {
+        const angle = (i / 30) * Math.PI * 2;
+        const distance = 20 + Math.random() * 30;
+        const x = e.x + Math.cos(angle) * distance;
+        const y = e.y + Math.sin(angle) * distance;
+
+        const sparkle = new FlowerParticle(
+            x, y,
+            Object.values(colors)[Math.floor(Math.random() * Object.values(colors).length)],
+            'sparkle',
+            Math.random() * 2 + 1
+        );
+
+        sparkle.orbitSpeed *= 3;
+        particles.push(sparkle);
+        tempParticles.push(sparkle);
     }
+
+    // Remove sparkles after animation
+    setTimeout(() => {
+        tempParticles.forEach(sparkle => {
+            const index = particles.indexOf(sparkle);
+            if (index > -1) particles.splice(index, 1);
+        });
+    }, 1500);
+});
+
+// Recreate flower on window resize
+window.addEventListener('resize', () => {
+    createFlower();
 });
